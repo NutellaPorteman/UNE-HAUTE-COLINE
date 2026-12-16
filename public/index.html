@@ -122,7 +122,8 @@ async function api(path, options = {}) {
 /* ---------- 화면 그리기 ---------- */
 function renderMenu() {
   const top = menu.scrollTop;
-  items.sort((a, b) => a.title.localeCompare(b.title, 'fr', { sensitivity: 'base' })); // A~Z
+  const key = t => t.replace(/^(?:(?:les|le|la|une|un|des)\s+|l['’]\s*)/i, ''); // 관사 제외
+  items.sort((a, b) => key(a.title).localeCompare(key(b.title), 'fr', { sensitivity: 'base' })); // A~Z
   menu.innerHTML = '';
   menu.appendChild(makeRow());
   items.forEach(item => menu.appendChild(makeRow(item)));
