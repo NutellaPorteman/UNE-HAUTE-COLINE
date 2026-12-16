@@ -35,8 +35,8 @@ export default async (req, context) => {
     return Response.json({ id: newId });
   }
   if (req.method === "POST" && pathname === "/api/items") {
-    const { title, sub, photos } = await req.json();
-    const item = { id: crypto.randomUUID(), title, sub, photos };
+    const { title, sub, photos, videos = [] } = await req.json();
+    const item = { id: crypto.randomUUID(), title, sub, photos, videos };
     await store.setJSON("item/" + item.id, item);
     return Response.json(item);
   }
@@ -44,8 +44,8 @@ export default async (req, context) => {
   if (req.method === "PUT" && id && pathname.startsWith("/api/items/")) {
     const old = await store.get("item/" + id, { type: "json" });
     if (!old) return fail(404);
-    const { title, sub, photos } = await req.json();
-    const item = { id, title, sub, photos };
+    const { title, sub, photos, videos = [] } = await req.json();
+    const item = { id, title, sub, photos, videos };
     await store.setJSON("item/" + id, item);
     await Promise.all(old.photos.filter((p) => !photos.includes(p)).map((p) => store.delete("photo/" + p)));
     return Response.json(item);
