@@ -6,6 +6,9 @@
 <title>UNE HAUTE COLINE</title>
 <link href="https://fonts.googleapis.com/css2?family=Old+Standard+TT&family=Noto+Sans+KR:wght@300&display=swap" rel="stylesheet">
 <style>
+   /* 5단위(0, 5, 10…) 눈금은 조금 길게 */
+  .row:where(:nth-child(5n+1)) .tick { width: 2.6vw; }
+  @media (max-width: 700px) { .row:where(:nth-child(5n+1)) .tick { width: 32px; } }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; overflow: hidden; background: #fff; color: #000; }
   body {
@@ -65,7 +68,7 @@
     main { grid-area: 3 / 1 / 4 / -1; }
   }
   .row:not(.active):hover .label,
-  .row:not(.active):focus-visible .label { color: #666; }
+  .row:not(.active):focus-visible .label { color: #555; }
   #thumbs { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 14px; }
   #thumbs figure { flex: none; text-align: center; }
   #thumbs img { display: block; height: 90px; margin-bottom: 4px; }
@@ -81,7 +84,7 @@
   .row::before {
     counter-increment: tick; content: counter(tick);
     flex: none; width: 2.2em; margin-right: 6px; text-align: right;
-    font-size: clamp(10px, .7vw, 18px); line-height: 2.2vh;
+    font-size: clamp(12px, .9vw, 24px); line-height: 2.2vh;
   }
   /* 목록의 프랑스어·영어와 번호: DIN 1451 계열 */
   @font-face { font-family: "D-DIN"; src: url("/fonts/d-din.woff2") format("woff2"); font-display: swap; }
