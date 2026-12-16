@@ -6,8 +6,6 @@
 <title>UNE HAUTE COLINE</title>
 <link href="https://fonts.googleapis.com/css2?family=Old+Standard+TT&family=Noto+Sans+KR:wght@300&display=swap" rel="stylesheet">
 <style>
-   main > :only-child { margin: 0 auto; }  /* 하나뿐이면 가운데 */
-  main img:only-child { max-width: 100%; object-fit: contain; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; overflow: hidden; background: #fff; color: #000; }
   body {
@@ -76,6 +74,18 @@
   main iframe { flex: none; height: 100%; aspect-ratio: 16 / 9; border: 0; }
   main iframe.tall { aspect-ratio: 9 / 16; }
   dialog textarea { display: block; width: 100%; margin-top: 4px; padding: 6px; font: inherit; }
+  main > :only-child { margin: 0 auto; }  /* 하나뿐이면 가운데 */
+  main img:only-child { max-width: 100%; object-fit: contain; }
+  /* 눈금 번호 (0부터) */
+  nav { counter-reset: tick -1; }
+  .row::before {
+    counter-increment: tick; content: counter(tick);
+    flex: none; width: 2.2em; margin-right: 6px; text-align: right;
+    font-size: clamp(10px, .7vw, 18px); line-height: 2.2vh;
+  }
+  /* 목록의 프랑스어·영어와 번호: DIN 1451 계열 */
+  @font-face { font-family: "D-DIN"; src: url("/fonts/d-din.woff2") format("woff2"); font-display: swap; }
+  .label, .row::before { font-family: "D-DIN", "DIN Alternate", "Noto Sans KR", sans-serif; }
 </style>
 </head>
 <body>
@@ -127,7 +137,12 @@ function renderMenu() {
   const key = t => t.replace(/^(?:(?:les|le|la|une|un|des)\s+|l['’]\s*)/i, ''); // 관사 제외
   items.sort((a, b) => key(a.title).localeCompare(key(b.title), 'fr', { sensitivity: 'base' })); // A~Z
   menu.innerHTML = '';
-  menu.appendChild(makeRow());
+  const home = makeRow();                       // 0번: 빈 첫 화면
+  home.tabIndex = 0;
+  home.setAttribute('aria-label', '첫 화면');
+  home.classList.toggle('active', activeId === null);
+  home.onclick = () => select(null);
+  menu.appendChild(home);
   items.forEach(item => menu.appendChild(makeRow(item)));
   const blanks = Math.max(4, 10 - items.length);
   for (let i = 0; i < blanks; i++) menu.appendChild(makeRow());
@@ -161,7 +176,7 @@ function embed(link) {
 }
 
 function select(id) {
-  activeId = id;
+  activeId = id ?? null;
   renderMenu();
   gallery.innerHTML = '';
   gallery.scrollLeft = 0;
@@ -169,7 +184,7 @@ function select(id) {
   del.hidden = !item;
   $('edit').hidden = !item;
   del.textContent = '삭제';
-  if (!item) return message('아직 올라온 사진이 없습니다.');
+  if (!item) return;
   item.photos.forEach((photo, i) => {
     const img = new Image();
     img.src = '/api/photo/' + photo;
@@ -307,7 +322,7 @@ del.onclick = async () => {
     await api('items/' + activeId, { method: 'DELETE' });
     items = items.filter(i => i.id !== activeId);
     renderMenu();
-    select(items[0]?.id);
+    select(null);
   } catch {
     alert('삭제하지 못했습니다.');
   }
@@ -319,7 +334,7 @@ del.onclick = async () => {
   try {
     items = await api('items');
     renderMenu();
-    select(items[0]?.id);
+    select(null);
   } catch {
     message('목록을 불러오지 못했습니다.');
   }
