@@ -6,15 +6,7 @@
 <title>UNE HAUTE COLINE</title>
 <link href="https://fonts.googleapis.com/css2?family=Old+Standard+TT&family=Noto+Sans+KR:wght@300&display=swap" rel="stylesheet">
 <style>
-  h1 { grid-area: 1 / 1; }
-  .tools { grid-area: 1 / 2; }
-  nav { grid-area: 2 / 1; }
-  main { grid-area: 2 / 2; }
-  @media (max-width: 700px) {
-    nav { grid-area: 2 / 1 / 3 / -1; }
-    main { grid-area: 3 / 1 / 4 / -1; }
-  }
- * { box-sizing: border-box; margin: 0; padding: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; overflow: hidden; background: #fff; color: #000; }
   body {
     display: grid;
@@ -64,12 +56,27 @@
     .row:hover .tick, .row.active .tick { width: 48px; }
   }
   @media (prefers-reduced-motion: reduce) { .tick { transition: none; } }
+  h1 { grid-area: 1 / 1; }
+  .tools { grid-area: 1 / 2; }
+  nav { grid-area: 2 / 1; }
+  main { grid-area: 2 / 2; }
+  @media (max-width: 700px) {
+    nav { grid-area: 2 / 1 / 3 / -1; }
+    main { grid-area: 3 / 1 / 4 / -1; }
+  }
+  .row:not(.active):hover .label,
+  .row:not(.active):focus-visible .label { color: #666; }
+  #thumbs { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 14px; }
+  #thumbs figure { flex: none; text-align: center; }
+  #thumbs img { display: block; height: 90px; margin-bottom: 4px; }
+  #thumbs button { padding: 0 7px; font-size: 13px; }
 </style>
 </head>
 <body>
   <h1>UNE HAUTE COLINE</h1>
   <div class="tools" hidden>
     <button id="add">추가</button>
+    <button id="edit" hidden>수정</button>
     <button id="del" hidden>삭제</button>
   </div>
   <nav id="menu" aria-label="목록"></nav>
@@ -79,7 +86,8 @@
     <form id="form">
       <label>제목 (정렬 기준)<input name="title" required></label>
       <label>한글 설명 (선택)<input name="sub"></label>
-      <label>사진 (여러 장 선택 가능, 선택한 순서대로 표시)
+      <div id="thumbs" hidden></div>
+      <label><span id="photoLabel"></span>
         <input name="photos" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple required>
       </label>
       <div class="actions">
@@ -140,6 +148,7 @@ function select(id) {
   gallery.scrollLeft = 0;
   const item = items.find(i => i.id === id);
   del.hidden = !item;
+  $('edit').hidden = !item;
   del.textContent = '삭제';
   if (!item) return message('아직 올라온 사진이 없습니다.');
   item.photos.forEach((photo, i) => {
@@ -182,35 +191,80 @@ async function shrink(file) {
 }
 
 /* ---------- 추가 / 삭제 ---------- */
-$('add').onclick = () => dlg.showModal();
+/* editing: 수정 중인 항목 id (새로 추가할 때는 null), kept: 남길 기존 사진 */
+let editing = null, kept = [];
+const submit = form.querySelector('[type=submit]');
+
+function drawThumbs() {
+  const box = $('thumbs');
+  box.innerHTML = '';
+  box.hidden = !kept.length;
+  kept.forEach((photo, i) => {
+    const fig = document.createElement('figure');
+    const img = new Image();
+    img.src = '/api/photo/' + photo;
+    img.alt = '사진 ' + (i + 1);
+    fig.appendChild(img);
+    [['←', -1, '앞으로'], ['✕', 0, '빼기'], ['→', 1, '뒤로']].forEach(([mark, step, name]) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = mark;
+      btn.title = name;
+      btn.onclick = () => {
+        const to = i + step;
+        if (step === 0) kept.splice(i, 1);
+        else if (to >= 0 && to < kept.length) [kept[i], kept[to]] = [kept[to], kept[i]];
+        drawThumbs();
+      };
+      fig.appendChild(btn);
+    });
+    box.appendChild(fig);
+  });
+}
+
+function openForm(item) {
+  form.reset();
+  editing = item ? item.id : null;
+  kept = item ? [...item.photos] : [];
+  form.elements.title.value = item ? item.title : '';
+  form.elements.sub.value = item ? item.sub : '';
+  form.elements.photos.required = !item;
+  $('photoLabel').textContent = item ? '사진 추가 (선택, 기존 사진 뒤에 붙습니다)' : '사진 (여러 장 선택 가능)';
+  submit.textContent = item ? '저장' : '올리기';
+  drawThumbs();
+  dlg.showModal();
+}
+
+$('add').onclick = () => openForm(null);
+$('edit').onclick = () => openForm(items.find(i => i.id === activeId));
 $('cancel').onclick = () => dlg.close();
 
 form.onsubmit = async e => {
   e.preventDefault();
   const title = form.elements.title.value.trim();
+  const files = [...form.elements.photos.files];
+  const id = editing, photos = [...kept];
   if (!title) return;
-  const button = form.querySelector('[type=submit]');
-  button.disabled = true;
-  button.textContent = '올리는 중…';
+  if (!photos.length && !files.length) return alert('사진이 한 장 이상 있어야 합니다.');
+  const label = submit.textContent;
+  submit.disabled = true;
+  submit.textContent = '올리는 중…';
   try {
-    const photos = [];
-    for (const file of form.elements.photos.files) {
-      const { id } = await api('photo', { method: 'POST', body: await shrink(file) });
-      photos.push(id);
+    for (const file of files) {
+      photos.push((await api('photo', { method: 'POST', body: await shrink(file) })).id);
     }
-    const item = await api('items', {
-      method: 'POST',
+    const item = await api(id ? 'items/' + id : 'items', {
+      method: id ? 'PUT' : 'POST',
       body: JSON.stringify({ title, sub: form.elements.sub.value.trim(), photos })
     });
-    items.push(item);
-    form.reset();
+    items = items.filter(i => i.id !== item.id).concat(item);
     dlg.close();
     select(item.id);
   } catch {
-    alert('올리지 못했습니다. 잠시 후 다시 시도해주세요.');
+    alert('저장하지 못했습니다. 잠시 후 다시 시도해주세요.');
   }
-  button.disabled = false;
-  button.textContent = '올리기';
+  submit.disabled = false;
+  submit.textContent = label;
 };
 
 del.onclick = async () => {

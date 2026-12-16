@@ -40,6 +40,16 @@ export default async (req, context) => {
     await store.setJSON("item/" + item.id, item);
     return Response.json(item);
   }
+  // 수정: 목록에서 뺀 사진은 저장소에서도 삭제
+  if (req.method === "PUT" && id && pathname.startsWith("/api/items/")) {
+    const old = await store.get("item/" + id, { type: "json" });
+    if (!old) return fail(404);
+    const { title, sub, photos } = await req.json();
+    const item = { id, title, sub, photos };
+    await store.setJSON("item/" + id, item);
+    await Promise.all(old.photos.filter((p) => !photos.includes(p)).map((p) => store.delete("photo/" + p)));
+    return Response.json(item);
+  }
   if (req.method === "DELETE" && id && pathname.startsWith("/api/items/")) {
     const item = await store.get("item/" + id, { type: "json" });
     if (item) {
