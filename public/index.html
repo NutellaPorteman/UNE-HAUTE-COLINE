@@ -6,15 +6,12 @@
 <title>UNE HAUTE COLINE</title>
 <link href="https://fonts.googleapis.com/css2?family=Old+Standard+TT&family=Noto+Sans+KR:wght@300&display=swap" rel="stylesheet">
 <style>
-   /* 5단위(0, 5, 10…) 눈금은 조금 길게 */
-  .row:where(:nth-child(5n+1)) .tick { width: 2.6vw; }
-  @media (max-width: 700px) { .row:where(:nth-child(5n+1)) .tick { width: 32px; } }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; overflow: hidden; background: #fff; color: #000; }
   body {
     display: grid;
     grid-template-columns: 30vw minmax(0, 1fr);   /* 좌측 : 우측 비율 */
-    grid-template-rows: 9vh minmax(0, 1fr);       /* 상단 : 하단 비율 */
+    grid-template-rows: round(9vh, 1px) minmax(0, 1fr);       /* 상단 : 하단 비율 */
     font-family: "American Typewriter", "Old Standard TT", "Noto Sans KR", serif;
   }
 
@@ -30,7 +27,7 @@
   nav { overflow-y: auto; scrollbar-width: none; }
   nav::-webkit-scrollbar { display: none; }
   .row {
-    display: flex; align-items: flex-start; width: 100%; min-height: 8.25vh;
+    display: flex; align-items: flex-start; width: 100%; min-height: 8.25vh; min-height: round(down, 8.25vh, 10px); /* 1cm = 10px의 배수 */
     padding-top: 1vh; border: 0; background: none; color: #000; text-align: left;
   }
   .row:hover { background: none; color: #000; }
@@ -68,12 +65,12 @@
     main { grid-area: 3 / 1 / 4 / -1; }
   }
   .row:not(.active):hover .label,
-  .row:not(.active):focus-visible .label { color: #555; }
+  .row:not(.active):focus-visible .label { color: #666; }
   #thumbs { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 14px; }
   #thumbs figure { flex: none; text-align: center; }
   #thumbs img { display: block; height: 90px; margin-bottom: 4px; }
   #thumbs button { padding: 0 7px; font-size: 13px; }
-  nav { margin-top: 2.5vh; }  /* 목록 시작 위치: 숫자가 클수록 아래로 */
+  nav { margin-top: round(2.5vh, 1px); }  /* 목록 시작 위치: 숫자가 클수록 아래로 */
   main iframe { flex: none; height: 100%; aspect-ratio: 16 / 9; border: 0; }
   main iframe.tall { aspect-ratio: 9 / 16; }
   dialog textarea { display: block; width: 100%; margin-top: 4px; padding: 6px; font: inherit; }
@@ -83,12 +80,31 @@
   nav { counter-reset: tick -1; }
   .row::before {
     counter-increment: tick; content: counter(tick);
-    flex: none; width: 2.2em; margin-right: 6px; text-align: right;
-    font-size: clamp(12px, .9vw, 24px); line-height: 2.2vh;
+    flex: none; width: calc(var(--fs) * 2.2); margin-right: 6px; text-align: right;
+    font-size: var(--fs); line-height: 2.2vh;
   }
   /* 목록의 프랑스어·영어와 번호: DIN 1451 계열 */
   @font-face { font-family: "D-DIN"; src: url("/fonts/d-din.woff2") format("woff2"); font-display: swap; }
   .label, .row::before { font-family: "D-DIN", "DIN Alternate", "Noto Sans KR", sans-serif; }
+  /* 5단위(0, 5, 10…) 눈금은 조금 길게 */
+  .row:where(:nth-child(5n+1)) .tick { width: 2.6vw; }
+  @media (max-width: 700px) { .row:where(:nth-child(5n+1)) .tick { width: 32px; } }
+  /* 눈금자: 줄 하나 = 1cm, 사이에 1mm·5mm 눈금 */
+  .row { --fs: clamp(10px, .7vw, 18px);  /* 숫자 크기 */
+         --y: round(2.1vh, 1px); position: relative; padding-top: 0; }
+  .tick { margin-top: var(--y); }
+  .label, .row::before { margin-top: calc(var(--y) - 1.1vh); }
+  .row::after {
+    content: ""; position: absolute; pointer-events: none;
+    left: calc(var(--fs) * 2.2 + 6px); top: var(--y); width: 1.1vw; height: 100%;
+    background:
+      repeating-linear-gradient(to bottom, #000 0 1px, transparent 1px 10%) 0 0 / .6vw 100% no-repeat,   /* 1mm */
+      repeating-linear-gradient(to bottom, #000 0 1px, transparent 1px 50%) 0 0 / 1.1vw 100% no-repeat;  /* 5mm */
+  }
+  .row:last-child::after { display: none; }
+  @media (max-width: 700px) {
+    .row::after { width: 14px; background-size: 8px 100%, 14px 100%; }
+  }
 </style>
 </head>
 <body>
@@ -147,8 +163,6 @@ function renderMenu() {
   home.onclick = () => select(null);
   menu.appendChild(home);
   items.forEach(item => menu.appendChild(makeRow(item)));
-  const blanks = Math.max(4, 10 - items.length);
-  for (let i = 0; i < blanks; i++) menu.appendChild(makeRow());
   menu.scrollTop = top;
 }
 
@@ -214,6 +228,19 @@ gallery.addEventListener('wheel', e => {
     gallery.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 40 : 1);
   }
 }, { passive: false });
+
+/* 목록을 스크롤하면 선택한 항목의 사진이 순서대로 넘어가요 (SCRUB: 클수록 빠름) */
+const SCRUB = 1.5;
+menu.addEventListener('wheel', e => {
+  if (activeId !== null) gallery.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 40 : 1) * SCRUB;
+}, { passive: true });
+let lastY = null;
+menu.addEventListener('touchstart', e => { lastY = e.touches[0].clientY; }, { passive: true });
+menu.addEventListener('touchmove', e => {
+  const y = e.touches[0].clientY;
+  if (activeId !== null && lastY !== null) gallery.scrollLeft += (lastY - y) * SCRUB;
+  lastY = y;
+}, { passive: true });
 
 /* ---------- 관리자: 주소 끝에 #admin ---------- */
 async function login() {
