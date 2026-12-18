@@ -80,7 +80,7 @@
   nav { counter-reset: tick -1; }
   .row::before {
     counter-increment: tick; content: counter(tick);
-    flex: none; width: calc(var(--fs) * 2.2); margin-right: 6px; text-align: right;
+    flex: none; width: calc(var(--fs) * 2.2); order: 1; margin-left: .5vw; text-align: left;
     font-size: var(--fs); line-height: 2.2vh;
   }
   /* 목록의 프랑스어·영어와 번호: DIN 1451 계열 */
@@ -96,12 +96,13 @@
   .label, .row::before { margin-top: calc(var(--y) - 1.1vh); }
   .row::after {
     content: ""; position: absolute; pointer-events: none;
-    left: calc(var(--fs) * 2.2 + 6px); top: var(--y); width: 1.1vw; height: 100%;
+    left: 0; top: var(--y); width: 1.1vw; height: 100%;
     background:
       repeating-linear-gradient(to bottom, #000 0 1px, transparent 1px 10%) 0 0 / .6vw 100% no-repeat,   /* 1mm */
       repeating-linear-gradient(to bottom, #000 0 1px, transparent 1px 50%) 0 0 / 1.1vw 100% no-repeat;  /* 5mm */
   }
   .row:last-child::after { display: none; }
+  .label { order: 2; margin-left: .4vw; }
   @media (max-width: 700px) {
     .row::after { width: 14px; background-size: 8px 100%, 14px 100%; }
   }
@@ -228,19 +229,6 @@ gallery.addEventListener('wheel', e => {
     gallery.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 40 : 1);
   }
 }, { passive: false });
-
-/* 목록을 스크롤하면 선택한 항목의 사진이 순서대로 넘어가요 (SCRUB: 클수록 빠름) */
-const SCRUB = 1.5;
-menu.addEventListener('wheel', e => {
-  if (activeId !== null) gallery.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 40 : 1) * SCRUB;
-}, { passive: true });
-let lastY = null;
-menu.addEventListener('touchstart', e => { lastY = e.touches[0].clientY; }, { passive: true });
-menu.addEventListener('touchmove', e => {
-  const y = e.touches[0].clientY;
-  if (activeId !== null && lastY !== null) gallery.scrollLeft += (lastY - y) * SCRUB;
-  lastY = y;
-}, { passive: true });
 
 /* ---------- 관리자: 주소 끝에 #admin ---------- */
 async function login() {
