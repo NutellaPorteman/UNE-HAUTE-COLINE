@@ -86,12 +86,10 @@
   /* 목록의 프랑스어·영어와 번호: DIN 1451 계열 */
   @font-face { font-family: "D-DIN"; src: url("/fonts/d-din.woff2") format("woff2"); font-display: swap; }
   .label, .row::before { font-family: "D-DIN", "DIN Alternate", "Noto Sans KR", sans-serif; }
-  /* 5단위(0, 5, 10…) 눈금은 조금 길게 */
-  .row:where(:nth-child(5n+1)) .tick { width: 2.6vw; }
-  @media (max-width: 700px) { .row:where(:nth-child(5n+1)) .tick { width: 32px; } }
-  /* 5단위(0, 5, 10…) 눈금은 조금 길게 */
-  .row:where(:nth-child(5n+1)) .tick { width: 2.6vw; }
-  @media (max-width: 700px) { .row:where(:nth-child(5n+1)) .tick { width: 32px; } }
+  /* 눈금자: 줄 하나 = 1cm, 사이에 1mm·5mm 눈금 */
+  .row { --fs: clamp(10px, .7vw, 18px);  /* 숫자 크기 */
+         --y: round(2.1vh, 1px); position: relative; padding: 0; }  /* 버튼 기본 여백 제거: 모든 눈금이 같은 선에서 시작 */
+  .tick { margin-top: var(--y); }
   .label, .row::before { margin-top: calc(var(--y) - 1.1vh); }
   .row::after {
     content: ""; position: absolute; pointer-events: none;
