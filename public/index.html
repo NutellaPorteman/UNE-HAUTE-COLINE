@@ -103,15 +103,18 @@
   @media (max-width: 700px) {
     .row::after { width: 14px; background-size: 8px 100%, 14px 100%; }
   }
+  h1 { cursor: pointer; }
 </style>
 </head>
 <body>
-  <h1>UNE HAUTE COLINE</h1>
+  <h1 id="title" tabindex="0" role="link" aria-label="처음으로">UNE HAUTE COLINE</h1>
   <div class="tools" hidden>
     <button id="add">추가</button>
+    <button id="homeBtn" hidden>대표사진 변경</button>
     <button id="edit" hidden>수정</button>
     <button id="del" hidden>삭제</button>
   </div>
+  <input type="file" id="homeInput" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
   <nav id="menu" aria-label="목록"></nav>
   <main id="gallery"></main>
 
@@ -137,7 +140,7 @@
 const $ = id => document.getElementById(id);
 const menu = $('menu'), gallery = $('gallery'), dlg = $('dlg'), form = $('form'), del = $('del');
 const tools = document.querySelector('.tools');
-let items = [], activeId = null, password = '';
+let items = [], activeId = null, password = '', home = null;  // home: 0번 대표사진 id
 
 async function api(path, options = {}) {
   const res = await fetch('/api/' + path, {
@@ -198,8 +201,17 @@ function select(id) {
   const item = items.find(i => i.id === id);
   del.hidden = !item;
   $('edit').hidden = !item;
+  $('homeBtn').hidden = !!item;
   del.textContent = '삭제';
-  if (!item) return;
+  if (!item) {                       // 0번: 대표사진
+    if (home) {
+      const img = new Image();
+      img.src = '/api/photo/' + home;
+      img.alt = 'UNE HAUTE COLINE';
+      gallery.appendChild(img);
+    }
+    return;
+  }
   item.photos.forEach((photo, i) => {
     const img = new Image();
     img.src = '/api/photo/' + photo;
@@ -343,9 +355,34 @@ del.onclick = async () => {
   }
 };
 
+/* 타이틀을 누르면 0번(처음 화면)으로 */
+$('title').onclick = () => select(null);
+$('title').onkeydown = e => { if (e.key === 'Enter') select(null); };
+
+/* 0번 대표사진 변경 (관리자) */
+const homeBtn = $('homeBtn'), homeInput = $('homeInput');
+homeBtn.onclick = () => homeInput.click();
+homeInput.onchange = async () => {
+  const file = homeInput.files[0];
+  if (!file) return;
+  homeBtn.disabled = true;
+  homeBtn.textContent = '올리는 중…';
+  try {
+    const { id } = await api('photo', { method: 'POST', body: await shrink(file) });
+    home = (await api('home', { method: 'PUT', body: JSON.stringify({ photo: id }) })).photo;
+    select(null);
+  } catch {
+    alert('올리지 못했습니다. 잠시 후 다시 시도해주세요.');
+  }
+  homeBtn.disabled = false;
+  homeBtn.textContent = '대표사진 변경';
+  homeInput.value = '';
+};
+
 /* ---------- 시작 ---------- */
 (async () => {
   renderMenu();
+  try { home = (await api('home')).photo; } catch {}
   try {
     items = await api('items');
     renderMenu();

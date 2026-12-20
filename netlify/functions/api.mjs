@@ -13,6 +13,10 @@ export default async (req, context) => {
     const items = await Promise.all(blobs.map((b) => store.get(b.key, { type: "json" })));
     return Response.json(items.filter(Boolean));
   }
+  // 누구나: 0번 대표사진
+  if (req.method === "GET" && pathname === "/api/home") {
+    return Response.json((await store.get("home", { type: "json" })) || { photo: null });
+  }
   // 누구나: 사진 보기
   if (req.method === "GET" && id && pathname.startsWith("/api/photo/")) {
     const photo = await store.get("photo/" + id, { type: "arrayBuffer" });
@@ -29,6 +33,13 @@ export default async (req, context) => {
 
   if (req.method === "POST" && pathname === "/api/login") return fail(204);
 
+  if (req.method === "PUT" && pathname === "/api/home") {
+    const { photo } = await req.json();
+    const old = await store.get("home", { type: "json" });
+    await store.setJSON("home", { photo });
+    if (old?.photo && old.photo !== photo) await store.delete("photo/" + old.photo);
+    return Response.json({ photo });
+  }
   if (req.method === "POST" && pathname === "/api/photo") {
     const newId = crypto.randomUUID();
     await store.set("photo/" + newId, await req.arrayBuffer());
@@ -62,5 +73,5 @@ export default async (req, context) => {
 };
 
 export const config = {
-  path: ["/api/items", "/api/items/:id", "/api/photo", "/api/photo/:id", "/api/login"],
+  path: ["/api/items", "/api/items/:id", "/api/photo", "/api/photo/:id", "/api/login", "/api/home"],
 };
